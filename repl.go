@@ -10,7 +10,12 @@ import (
 type cliCommand struct {
 	name        string
 	description string
-	callback    func() error
+	callback    func(cfg *config) error
+}
+
+type config struct {
+	Next				string
+	Previous		string
 }
 
 var commands map[string]cliCommand
@@ -18,9 +23,9 @@ var commands map[string]cliCommand
 func init() {
 	commands = map[string]cliCommand{
 		"exit": {
-			name:        "exit",	
-			description: "Exit the Pokedex",
-			callback:    commandExit,
+			name:        	"exit",	
+			description: 	"Exit the Pokedex",
+			callback:    	commandExit,
 		},
 		"help": {
 			name:					"help",
@@ -32,10 +37,15 @@ func init() {
 			description:	"Displays the names of location areas in Pokemon",
 			callback:			commandMap,
 		},
+		"mapb": {
+			name:					"mapb",
+			description:	"Displays the previous names of location areas in Pokemon",
+			callback:			commandMapb,
+		},
 	}
 }
 
-func startRepl() {
+func startRepl(cfg *config) {
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("Pokedex > ")
@@ -50,7 +60,7 @@ func startRepl() {
 
 		command, exists := commands[userCommand]
 		if exists {
-			err := command.callback()
+			err := command.callback(cfg)
 			if err != nil {
 				fmt.Println(err)
 			}
