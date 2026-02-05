@@ -5,60 +5,29 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"github.com/siegfried-software/pokedex-go/internal/pokeapi"
 )
 
-type cliCommand struct {
-	name        string
-	description string
-	callback    func(cfg *config) error
-}
-
 type config struct {
-	Next				string
-	Previous		string
-}
-
-var commands map[string]cliCommand
-
-func init() {
-	commands = map[string]cliCommand{
-		"exit": {
-			name:        	"exit",	
-			description: 	"Exit the Pokedex",
-			callback:    	commandExit,
-		},
-		"help": {
-			name:					"help",
-			description:	"Displays a help message",
-			callback:			commandHelp,
-		},
-		"map": {
-			name:					"map",
-			description:	"Displays the names of location areas in Pokemon",
-			callback:			commandMap,
-		},
-		"mapb": {
-			name:					"mapb",
-			description:	"Displays the previous names of location areas in Pokemon",
-			callback:			commandMapb,
-		},
-	}
+	pokeapiClient    pokeapi.Client
+	nextLocationsURL *string
+	prevLocationsURL *string
 }
 
 func startRepl(cfg *config) {
-	scanner := bufio.NewScanner(os.Stdin)
+	reader := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("Pokedex > ")
-		scanner.Scan()
+		reader.Scan()
 
-		userInput := cleanInput(scanner.Text())
-		if len(userInput) == 0 {
+		words := cleanInput(reader.Text())
+		if len(words) == 0 {
 			continue
 		}
 
-		userCommand := userInput[0]
+		commandName := words[0]
 
-		command, exists := commands[userCommand]
+		command, exists := getCommands()[commandName]
 		if exists {
 			err := command.callback(cfg)
 			if err != nil {
@@ -73,7 +42,38 @@ func startRepl(cfg *config) {
 }
 
 func cleanInput(text string) []string {
-	clean := strings.Fields(strings.ToLower(text))
-	return clean
+	output := strings.ToLower(text)
+	words := strings.Fields(output)
+	return words
 }
 
+type cliCommand struct {
+	name        string
+	description string
+	callback    func(*config) error
+}
+
+func getCommands() map[string]cliCommand {
+	return map[string]cliCommand{
+		"help": {
+			name:        "help",
+			description: "Displays a help message",
+			callback:    commandHelp,
+		},
+		"map": {
+			name:        "map",
+			description: "Get the next page of locations",
+			callback:    commandMapf,
+		},
+		"mapb": {
+			name:        "mapb",
+			description: "Get the previous page of locations",
+			callback:    commandMapb,
+		},
+		"exit": {
+			name:        "exit",
+			description: "Exit the Pokedex",
+			callback:    commandExit,
+		},
+	}
+}

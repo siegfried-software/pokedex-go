@@ -3,76 +3,38 @@ package main
 import(
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"encoding/json"
 )
 
-type locations struct {
-	Count    int    		`json:"count"`
-	Next     *string 		`json:"next"`
-	Previous *string    `json:"previous"`
-	Results  []struct {
-		Name string `json:"name"`
-		URL  string `json:"url"`
-	} `json:"results"`
-}
-
-func commandMap(cfg *config) error {
-	if cfg.Next == ""{
-		return errors.New("No further entries")
-	}
-	getLocations(cfg, cfg.Next)
-	return nil
-}
-
-func commandMapb(cfg *config) error {
-	if cfg.Previous == ""{
-		return errors.New("No previous entries")
-	}
-	getLocations(cfg, cfg.Previous)
-	return nil
-}
-
-func getLocations(cfg *config, URL string) error {
-
-	res, err := http.Get(URL)
-	if err != nil {
-		return err	
-	}
-	defer res.Body.Close()
-
-	data, err := io.ReadAll(res.Body)
+func commandMapf(cfg *config) error {
+	locationsResp, err := cfg.pokeapiClient.ListLocations(cfg.nextLocationsURL)
 	if err != nil {
 		return err
 	}
 
-	if res.StatusCode > 299 {
-		return fmt.Errorf("Response failed with status code: %d and\nbody: %s\n", res.StatusCode, data)
+	cfg.nextLocationsURL = locationsResp.Next
+	cfg.prevLocationsURL = locationsResp.Previous
+
+	for _, loc := range locationsResp.Results {
+		fmt.Println(loc.Name)
+	}
+	return nil
+}
+
+func commandMapb(cfg *config) error {
+	if cfg.prevLocationsURL == nil {
+		return errors.New("No previous entries")
 	}
 
-	locs := locations{}
-	
-	err = json.Unmarshal(data, &locs)
-	
+	locationResp, err := cfg.pokeapiClient.ListLocations(cfg.prevLocationsURL)
 	if err != nil {
-		fmt.Println(err)
-	}
-	
-	for _, result := range locs.Results {
-		fmt.Println(result.Name)
+		return err
 	}
 
-	if locs.Next != nil {
-		cfg.Next = *locs.Next
-	} else {
-		cfg.Next = ""
-	}
+	cfg.nextLocationsURL = locationResp.Next
+	cfg.prevLocationsURL = locationResp.Previous
 
-	if locs.Previous != nil {
-		cfg.Previous = *locs.Previous
-	} else {
-		cfg.Previous = ""
+	for _, loc := range locationResp.Results {
+		fmt.Println(loc.Name)
 	}
 	return nil
 }
